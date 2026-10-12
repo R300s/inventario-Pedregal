@@ -853,6 +853,7 @@ function buildDashboard(){
       <h3>🧮 Total de equipos por tipo</h3>
       <div class="panel-actions">
         <button class="btn btn-ghost" id="exportDocenteBtn">⬇️ Exportar por docente</button>
+        <button class="btn btn-primary" id="exportAllBtn">⬇️ Descargar todas las secciones</button>
       </div>
     </div>
     <div class="types-grid">
@@ -871,6 +872,8 @@ function buildDashboard(){
   setTimeout(()=>{
     const btn = document.getElementById('exportDocenteBtn');
     if(btn) btn.onclick = exportDocenteReport;
+    const allBtn = document.getElementById('exportAllBtn');
+    if(allBtn) allBtn.onclick = exportAllAreasXlsx;
   }, 0);
 
   const grid = document.createElement('div');
@@ -1383,6 +1386,36 @@ async function handleImportFile(area, evt){
   }catch(e){
     showToast('❌ No se pudo leer el archivo. Verifica que sea un Excel o CSV válido.');
   }
+}
+
+function exportAllAreasXlsx(){
+  const areasConData = AREAS.filter(a=> (DATA[a.id]||[]).length > 0);
+
+  if(!areasConData.length){
+    showToast('⚠️ Todavía no hay equipos registrados en ninguna sección.');
+    return;
+  }
+
+  const wb = XLSX.utils.book_new();
+  const usedNames = new Set();
+
+  AREAS.forEach(area=>{
+    const rows = DATA[area.id] || [];
+    const aoa = [ area.columns, ...rows.map(r=> area.columns.map(c=> r[c] ?? '')) ];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+    // Excel limita el nombre de hoja a 31 caracteres y no permite : \ / ? * [ ]
+    let name = area.name.replace(/[:\\\/\?\*\[\]]/g,'').slice(0,31).trim() || area.id;
+    let unique = name, n = 2;
+    while(usedNames.has(unique)){ unique = (name.slice(0,28) + '-' + n).slice(0,31); n++; }
+    usedNames.add(unique);
+
+    XLSX.utils.book_append_sheet(wb, ws, unique);
+  });
+
+  const fecha = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `Inventario_Completo_${fecha}.xlsx`);
+  showToast('⬇️ Inventario completo descargado (una hoja por sección).');
 }
 
 function exportAreaXls(area){
